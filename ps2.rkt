@@ -33,7 +33,7 @@
   (cond
     [(s-exp-number? s) (valC (numV (s-exp->number s)))]
     [(s-exp-boolean? s) (valC (boolV (s-exp->boolean s)))]
-;    [(or (equal? s '#t) (equal? s '#f)) (valC (boolV (s-exp->boolean s)))]
+
     [(s-exp-symbol? s) (idC (s-exp->symbol s))]
     [(s-exp-list? s)
      (let* ([l (s-exp->list s)]
@@ -47,31 +47,22 @@
 
          ;; ----- equality & conditionals -----
          [(equal?) (equal?C (parse(second l)) (parse (third l)))]
-
-         [(if)
-          ;; TODO: (if g t f) → (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))
-          ;; (optional) arity check
-          (error 'parse "TODO if")]
+         [(if) (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))] ;; TODO: (if g t f) → (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))
 
          ;; ----- lists & list ops -----
-         [(list)
-          ;; TODO: (list e1 ... en) → (listC (map parse (rest l)))
-          (error 'parse "TODO list")]
+         [(list) (listC (map parse (rest l)))]  ;; TODO: (list e1 ... en) → (listC (map parse (rest l)))
 
          [(cons)
           ;; TODO: (cons e1 e2) → (consC (parse (second l)) (parse (third l)))
-          ;; (optional) arity check
-          (error 'parse "TODO cons")]
+          (consC (parse (second l)) (parse (third l)))]
 
          [(first)
           ;; TODO: (first e) → (firstC (parse (second l)))
-          ;; (optional) arity check
-          (error 'parse "TODO first")]
+          (firstC (parse (second l)))]
 
          [(rest)
           ;; TODO: (rest e) → (restC (parse (second l)))
-          ;; (optional) arity check
-          (error 'parse "TODO rest")]
+          (restC (parse (second l)))]
 
          ;; ----- let / let* -----
          [(let)
@@ -133,3 +124,20 @@
 (define (eval (e : Expr)) : Value
   (error 'eval "Not yet implemented.")
   )
+
+
+(define test '(rest (list 5 4 3 2 1))
+
+  )
+
+(define res  (restC (listC (list (valC (numV 5)) (valC (numV 4)) (valC (numV 3)) (valC (numV 2)) (valC (numV 1)))))
+
+  )
+
+(define (testp)
+  (equal? (parse test)
+          res
+          )
+  )
+
+;(map equal? (map parse test-examples) test-asts)
