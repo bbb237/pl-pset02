@@ -85,7 +85,7 @@
           ;; (natrec e1 e2 (x y e3))
           ;;   e0     := (second l)
           ;;   e-base := (third l)
-          ;;   triple := (s-exp->list (fourth l))
+          ;;   nrec := (s-exp->list (fourth l))
           ;;   x := (s-exp->symbol (first triple))
           ;;   y := (s-exp->symbol (second triple))
           ;;   step := (parse (third triple))
@@ -103,7 +103,7 @@
           ;; (listrec e1 e2 (hd rest res e3))
           ;;   e-list := (second l)
           ;;   e-base := (third l)
-          ;;   quad   := (s-exp->list (fourth l))
+          ;;   lrec   := (s-exp->list (fourth l))
           ;;   hdv  := (s-exp->symbol (first  quad))
           ;;   tlv  := (s-exp->symbol (second quad))
           ;;   res  := (s-exp->symbol (third  quad))
@@ -129,34 +129,163 @@
             (unpackC vars (parse (third l)) (parse (fourth l))) )]
 
          )
-       )]  ; fill in cases below
+       )]
     [else (error 'parse "Not yet implemented.")]
     )
   )
 
+(define-type Binding
+  [bind (name : symbol) (val : Value)])
+
+(define-type-alias Env (listof Binding))
+(define extend-env cons)
+(define empty-env empty)
+
+(define (lookup (x : symbol) (env : Env)) : Value
+  (cond
+    [(empty? env) (error 'eval "unbound id")]
+    [else (if (equal? (bind-name (first env)) x)
+              (bind-val (first env))
+              (lookup x (rest env)))]) )
+
+;; Helper functions
+(define (to-num (v : Value)) : number
+  (type-case Value v
+    [numV (n) n]
+    [else (error 'eval "expected number")]))
+
+(define (to-bool (v : Value)) : boolean
+  (type-case Value v
+    [boolV (b) b]
+    [else (error 'eval "expected boolean")]))
+
+(define (to-list (v : Value)) : (listof Value)
+  (type-case Value v
+    [listV (vs) vs]
+    [else (error 'eval "expected list")]))
+
+(define (value-equal? (v1 : Value) (v2 : Value)) : boolean
+  (type-case Value v1
+    [numV (n1)
+      (type-case Value v2
+        [numV (n2) (= n1 n2)]
+        [else #f])]
+    [boolV (b1)
+      (type-case Value v2
+        [boolV (b2) (equal? b1 b2)]
+        [else #f])]
+    [listV (xs)
+      (type-case Value v2
+        [listV (ys) (value-equal-list? xs ys)]
+        [else #f])]))
+
+(define (value-equal-list? (xs : (listof Value)) (ys : (listof Value))) : boolean
+  (cond
+    [(and (empty? xs) (empty? ys)) #t]
+    [(or (empty? xs) (empty? ys)) #f]
+    [else (and (value-equal? (first xs) (first ys))
+               (value-equal-list? (rest xs) (rest ys)))]))
+
+;; =========================
+;; Evaluator with Env
+;; =========================
+
+(define (eval/env (e : Expr) (env : Env)) : Value
+  (type-case Expr e
+
+    ;; literals & identifiers
+    [valC (v) v]
+    [idC (x) (lookup x env)]
+
+    ;; arithmetic
+    [plusC  (e1 e2)
+      (numV (+ (to-num (eval/env e1 env)) (to-num (eval/env e2 env))))]
+
+    [timesC (e1 e2)
+      (numV (* (to-num (eval/env e1 env)) (to-num (eval/env e2 env))))]
+
+    ;; equality & conditionals
+    [equal?C (e1 e2)
+      (boolV (value-equal? (eval/env e1 env) (eval/env e2 env)))]
+
+    [ifC (g t f)
+      (if (to-bool (eval/env g env))
+          (eval/env t env)
+          (eval/env f env))]
+
+    ;; lists
+    [listC (es)
+      (listV (map (lambda (e1) (eval/env e1 env)) es))]
+
+    [consC (e1 e2)
+      (listV (cons (eval/env e1 env)
+                   (to-list (eval/env e2 env))))]
+
+    [firstC (e1)
+      (let ([xs (to-list (eval/env e1 env))])
+        (if (empty? xs)
+            (error 'eval "first on empty list")
+            (first xs)))]
+
+    [restC (e1)
+      (let ([xs (to-list (eval/env e1 env))])
+        (if (empty? xs)
+            (error 'eval "rest on empty list")
+            (listV (rest xs))))]
+
+    ;; bindings
+    ;; letC: PARALLEL — evaluate all RHS in original env, then append all binds once
+    [letC (pairs body)
+      (let* ([bs   (map (lambda (pr) (bind (fst pr) (eval/env (snd pr) env))) pairs)]
+             [env* (append bs env)])
+        (eval/env body env*))]
+
+    ;; let*C: SEQUENTIAL — fold, each binding sees earlier ones
+    [let*C (pairs body)
+      (let ([env* (foldl (lambda (pr acc)
+                           (extend-env(bind (fst pr)
+                                         (eval/env (snd pr) acc))
+                                   acc))
+                         env
+                         pairs)])
+        (eval/env body env*))]
+
+    ;; primitive recursion on naturals
+    [natrecC (e0 e-base x y e-step)
+      (let ([n (to-num (eval/env e0 env))])
+        (if (= n 0)
+            (eval/env e-base env)
+            (let* ([recV (eval/env (natrecC (valC (numV (sub1 n)))
+                                            e-base x y e-step)
+                                   env)]
+                   [env* (extend-env(bind x (numV (sub1 n)))
+                                 (extend-env(bind y recV) env))])
+              (eval/env e-step env*))))]
+
+    ;; structural recursion on lists
+    [listrecC (e-list e-base hd tl res body)
+      (let ([xs (to-list (eval/env e-list env))])
+        (if (empty? xs)
+            (eval/env e-base env)
+            (let* ([h    (first xs)]
+                   [t    (rest xs)]
+                   [recV (eval/env (listrecC (valC (listV t))
+                                             e-base hd tl res body)
+                                   env)]
+                   [env* (append (list (bind hd h)
+                                       (bind tl (listV t))
+                                       (bind res recV))
+                                 env)])
+              (eval/env body env*))))]
+
+    ;; unpack multiple variables from a list
+    [unpackC (xs e1 e2)
+             (let* ([vs (to-list (eval/env e1 env))]
+                    [bs (map2 (lambda (x v) (bind x v)) xs vs)]
+                    [env* (append bs env)])
+               (eval/env e2 env*))]
+    
+  ) )
+
 (define (eval (e : Expr)) : Value
-  (error 'eval "Not yet implemented.")
-  )
-
-
-(define test '(listrec (list 1 2 3 4 5) 0 (hd tl res (+ hd res)))
-
-  )
-
-(define res (listrecC
-  (listC (list (valC (numV 1)) (valC (numV 2)) (valC (numV 3)) (valC (numV 4)) (valC (numV 5))))
-  (valC (numV 0))
-  'hd
-  'tl
-  'res
-  (plusC (idC 'hd) (idC 'res)))
-
-  )
-
-(define (testp)
-  (equal? (parse test)
-          res
-          )
-  )
-
-;(map equal? (map parse test-examples) test-asts)
+  (eval/env e empty-env) )
