@@ -82,6 +82,7 @@
          ;; ----- natrec -----
          [(natrec)
           ;; TODO:
+          ;; (natrec e1 e2 (x y e3))
           ;;   e0     := (second l)
           ;;   e-base := (third l)
           ;;   triple := (s-exp->list (fourth l))
@@ -89,16 +90,17 @@
           ;;   y := (s-exp->symbol (second triple))
           ;;   step := (parse (third triple))
           ;;   AST := (natrecC (parse e0) (parse e-base) x y step)
-          (let* ([tr (s-exp->list (fourth l))])
+          (let* ([nrec (s-exp->list (fourth l))])
             (natrecC (parse (second l))
                      (parse (third l))
-                     (s-exp->symbol (first tr))
-                     (s-exp->symbol (second tr))
-                     (parse (third tr))) )]
+                     (s-exp->symbol (first nrec))
+                     (s-exp->symbol (second nrec))
+                     (parse (third nrec))) )]
 
          ;; ----- listrec -----
          [(listrec)
           ;; TODO:
+          ;; (listrec e1 e2 (hd rest res e3))
           ;;   e-list := (second l)
           ;;   e-base := (third l)
           ;;   quad   := (s-exp->list (fourth l))
@@ -107,16 +109,24 @@
           ;;   res  := (s-exp->symbol (third  quad))
           ;;   body := (parse (fourth quad))
           ;;   AST  := (listrecC (parse e-list) (parse e-base) hdv tlv res body)
-          (error 'parse "TODO listrec")]
+          (let* ([lrec (s-exp->list (fourth l))])
+                 (listrecC (parse (second l))
+                           (parse (third l))
+                           (s-exp->symbol (first lrec))
+                           (s-exp->symbol (second lrec))
+                           (s-exp->symbol (third lrec))
+                           (parse (fourth lrec))) )]
 
          ;; ----- unpack -----
          [(unpack)
           ;; TODO:
+          ;; (unpack (x1 x2 ... xn) e1 e2)
           ;;   vars := (map s-exp->symbol (s-exp->list (second l)))
           ;;   e1   := (third l)
           ;;   e2   := (fourth l)
           ;;   AST  := (unpackC vars (parse e1) (parse e2))
-          (error 'parse "TODO unpack")]
+          (let* ([vars (map s-exp->symbol (s-exp->list (second l)))])
+            (unpackC vars (parse (third l)) (parse (fourth l))) )]
 
          )
        )]  ; fill in cases below
@@ -129,11 +139,17 @@
   )
 
 
-(define test  '(natrec 5 0 (x y (+ y 2)))
+(define test '(listrec (list 1 2 3 4 5) 0 (hd tl res (+ hd res)))
 
   )
 
-(define res (natrecC (valC (numV 5)) (valC (numV 0)) 'x 'y (plusC (idC 'y) (valC (numV 2))))
+(define res (listrecC
+  (listC (list (valC (numV 1)) (valC (numV 2)) (valC (numV 3)) (valC (numV 4)) (valC (numV 5))))
+  (valC (numV 0))
+  'hd
+  'tl
+  'res
+  (plusC (idC 'hd) (idC 'res)))
 
   )
 
