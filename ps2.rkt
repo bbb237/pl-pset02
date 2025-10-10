@@ -12,23 +12,6 @@
 ;;
 ;; See ps2-ast.rkt and README.md for more information.
 
-;(define (parse (s : s-expression)) : Expr
-;   (cond
-;    [(s-exp-number? s) (numV (s-exp->number s))]
-;;    [(s-exp-symbol? s) (idC (s-exp->symbol s))]
-;    [(s-exp-boolean? s) (boolV (s-exp->boolean s))]
-;    [(s-exp-list? s)
-;     (let [(l (s-exp->list s))]
-;       (case (s-exp->symbol (first l))
-;         [(+) (plusC (parse (second l)) (parse (third l)))]
-;         [(*) (timesC (parse (second l)) (parse (third l)))]
-;;         [(let) (letC (s-exp->symbol (second l)) (parse (third l)) (parse (fourth l)))]
-;         )
-;       )]
-;    )
-;;  (error 'parse "Not yet implemented.")
-;  )
-
 (define (parse (s : s-expression)) : Expr
   (cond
     [(s-exp-number? s) (valC (numV (s-exp->number s)))]
@@ -47,7 +30,9 @@
 
          ;; ----- equality & conditionals -----
          [(equal?) (equal?C (parse(second l)) (parse (third l)))]
-         [(if) (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))] ;; TODO: (if g t f) → (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))
+
+         ;; TODO: (if g t f) → (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))
+         [(if) (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))]
 
          ;; ----- lists & list ops -----
          [(list) (listC (map parse (rest l)))]  ;; TODO: (list e1 ... en) → (listC (map parse (rest l)))
@@ -67,6 +52,7 @@
          ;; ----- let / let* -----
          [(let)
           ;; TODO:
+          ;; (let ([x1 e1] [x2 e2] ... [xn en]) e) → (letC (list (pair x1 e1) (pair x2 e2) ... (pair xn en)) e)
           ;;   binds-se := (s-exp->list (second l))
           ;;   pairs    := (map (λ (b)
           ;;                       (let* ([p (s-exp->list b)])
@@ -75,10 +61,17 @@
           ;;                     binds-se)
           ;;   body := (third l)
           ;;   AST  := (letC pairs (parse body))
-          (error 'parse "TODO let")]
+          (let* ([pairs (map (lambda (pr)
+                           (let ([p (s-exp->list pr)])
+                             (pair [s-exp->symbol (first p)] [parse (second p)])))
+                         (s-exp->list (second l)))]
+                 [expr (third l)])
+            (letC pairs (parse expr)) )]
 
          [(let*)
-          ;; TODO: same binding parsing as let, but AST is (let*C pairs (parse body))
+          ;; TODO:
+          ;; (let* ([x1 e1] [x2 e2] ... [xn en]) e) → (let*C (list (pair x1 e1) (pair x2 e2) ... (pair xn en)) e)
+          ;; same binding parsing as let, but AST is (let*C pairs (parse body))
           (error 'parse "TODO let*")]
 
          ;; ----- natrec -----
@@ -126,11 +119,11 @@
   )
 
 
-(define test '(rest (list 5 4 3 2 1))
+(define test '(let [(x 5)] (let [(y 6)] (+ x y)))
 
   )
 
-(define res  (restC (listC (list (valC (numV 5)) (valC (numV 4)) (valC (numV 3)) (valC (numV 2)) (valC (numV 1)))))
+(define res (letC (list (pair 'x (valC (numV 5)))) (letC (list (pair 'y (valC (numV 6)))) (plusC (idC 'x) (idC 'y))))
 
   )
 
