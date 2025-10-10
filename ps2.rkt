@@ -12,8 +12,122 @@
 ;;
 ;; See ps2-ast.rkt and README.md for more information.
 
+;(define (parse (s : s-expression)) : Expr
+;   (cond
+;    [(s-exp-number? s) (numV (s-exp->number s))]
+;;    [(s-exp-symbol? s) (idC (s-exp->symbol s))]
+;    [(s-exp-boolean? s) (boolV (s-exp->boolean s))]
+;    [(s-exp-list? s)
+;     (let [(l (s-exp->list s))]
+;       (case (s-exp->symbol (first l))
+;         [(+) (plusC (parse (second l)) (parse (third l)))]
+;         [(*) (timesC (parse (second l)) (parse (third l)))]
+;;         [(let) (letC (s-exp->symbol (second l)) (parse (third l)) (parse (fourth l)))]
+;         )
+;       )]
+;    )
+;;  (error 'parse "Not yet implemented.")
+;  )
+
 (define (parse (s : s-expression)) : Expr
-  (error 'parse "Not yet implemented.")
+  (cond
+    [(s-exp-number? s) (valC (numV (s-exp->number s)))]
+    [(s-exp-boolean? s) (valC (boolV (s-exp->boolean s)))]
+;    [(or (equal? s '#t) (equal? s '#f)) (valC (boolV (s-exp->boolean s)))]
+    [(s-exp-symbol? s) (idC (s-exp->symbol s))]
+    [(s-exp-list? s)
+     (let* ([l (s-exp->list s)]
+            [hd (s-exp->symbol (first l))]
+            [tl (rest l)])
+       (case hd
+         ;; ----- arithmetic -----
+         [(+) (plusC (parse (second l)) (parse (third l)))]
+         [(*) (timesC (parse (second l)) (parse (third l)))]
+         [(equal?) (equal?C (parse(second l)) (parse (third l)))]
+
+         ;; ----- equality & conditionals -----
+         [(equal?) (equal?C (parse(second l)) (parse (third l)))]
+
+         [(if)
+          ;; TODO: (if g t f) → (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))
+          ;; (optional) arity check
+          (error 'parse "TODO if")]
+
+         ;; ----- lists & list ops -----
+         [(list)
+          ;; TODO: (list e1 ... en) → (listC (map parse (rest l)))
+          (error 'parse "TODO list")]
+
+         [(cons)
+          ;; TODO: (cons e1 e2) → (consC (parse (second l)) (parse (third l)))
+          ;; (optional) arity check
+          (error 'parse "TODO cons")]
+
+         [(first)
+          ;; TODO: (first e) → (firstC (parse (second l)))
+          ;; (optional) arity check
+          (error 'parse "TODO first")]
+
+         [(rest)
+          ;; TODO: (rest e) → (restC (parse (second l)))
+          ;; (optional) arity check
+          (error 'parse "TODO rest")]
+
+         ;; ----- let / let* -----
+         [(let)
+          ;; TODO:
+          ;;   binds-se := (s-exp->list (second l))
+          ;;   pairs    := (map (λ (b)
+          ;;                       (let* ([p (s-exp->list b)])
+          ;;                         (pair (s-exp->symbol (first p))
+          ;;                               (parse (second p)))))
+          ;;                     binds-se)
+          ;;   body := (third l)
+          ;;   AST  := (letC pairs (parse body))
+          (error 'parse "TODO let")]
+
+         [(let*)
+          ;; TODO: same binding parsing as let, but AST is (let*C pairs (parse body))
+          (error 'parse "TODO let*")]
+
+         ;; ----- natrec -----
+         [(natrec)
+          ;; TODO:
+          ;;   e0     := (second l)
+          ;;   e-base := (third l)
+          ;;   triple := (s-exp->list (fourth l))
+          ;;   x := (s-exp->symbol (first triple))
+          ;;   y := (s-exp->symbol (second triple))
+          ;;   step := (parse (third triple))
+          ;;   AST := (natrecC (parse e0) (parse e-base) x y step)
+          (error 'parse "TODO natrec")]
+
+         ;; ----- listrec -----
+         [(listrec)
+          ;; TODO:
+          ;;   e-list := (second l)
+          ;;   e-base := (third l)
+          ;;   quad   := (s-exp->list (fourth l))
+          ;;   hdv  := (s-exp->symbol (first  quad))
+          ;;   tlv  := (s-exp->symbol (second quad))
+          ;;   res  := (s-exp->symbol (third  quad))
+          ;;   body := (parse (fourth quad))
+          ;;   AST  := (listrecC (parse e-list) (parse e-base) hdv tlv res body)
+          (error 'parse "TODO listrec")]
+
+         ;; ----- unpack -----
+         [(unpack)
+          ;; TODO:
+          ;;   vars := (map s-exp->symbol (s-exp->list (second l)))
+          ;;   e1   := (third l)
+          ;;   e2   := (fourth l)
+          ;;   AST  := (unpackC vars (parse e1) (parse e2))
+          (error 'parse "TODO unpack")]
+
+         )
+       )]  ; fill in cases below
+    [else (error 'parse "Not yet implemented.")]
+    )
   )
 
 (define (eval (e : Expr)) : Value
