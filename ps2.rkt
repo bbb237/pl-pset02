@@ -62,9 +62,9 @@
           ;;   body := (third l)
           ;;   AST  := (letC pairs (parse body))
           (let* ([pairs (map (lambda (pr)
-                           (let ([p (s-exp->list pr)])
-                             (pair [s-exp->symbol (first p)] [parse (second p)])))
-                         (s-exp->list (second l)))]
+                               (let ([p (s-exp->list pr)])
+                                 (pair [s-exp->symbol (first p)] [parse (second p)])))
+                             (s-exp->list (second l)))]
                  [expr (third l)])
             (letC pairs (parse expr)) )]
 
@@ -72,7 +72,12 @@
           ;; TODO:
           ;; (let* ([x1 e1] [x2 e2] ... [xn en]) e) → (let*C (list (pair x1 e1) (pair x2 e2) ... (pair xn en)) e)
           ;; same binding parsing as let, but AST is (let*C pairs (parse body))
-          (error 'parse "TODO let*")]
+          (let* ([pairs (map (lambda (pr)
+                               (let ([p (s-exp->list pr)])
+                                 (pair [s-exp->symbol (first p)] [parse (second p)])))
+                             (s-exp->list (second l)))]
+                 [expr (third l)])
+            (let*C pairs (parse expr)) )]
 
          ;; ----- natrec -----
          [(natrec)
@@ -119,11 +124,13 @@
   )
 
 
-(define test '(let [(x 5)] (let [(y 6)] (+ x y)))
+(define test '(let [(x 5)] (let* [(x (* x 2)) (y x)] (+ x y)))
 
   )
 
-(define res (letC (list (pair 'x (valC (numV 5)))) (letC (list (pair 'y (valC (numV 6)))) (plusC (idC 'x) (idC 'y))))
+(define res (letC
+  (list (pair 'x (valC (numV 5))))
+  (let*C (list (pair 'x (timesC (idC 'x) (valC (numV 2)))) (pair 'y (idC 'x))) (plusC (idC 'x) (idC 'y))))
 
   )
 
