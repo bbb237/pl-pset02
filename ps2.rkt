@@ -31,36 +31,22 @@
          ;; ----- equality & conditionals -----
          [(equal?) (equal?C (parse(second l)) (parse (third l)))]
 
-         ;; TODO: (if g t f) → (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))
          [(if) (ifC (parse (second l)) (parse (third l)) (parse (fourth l)))]
 
          ;; ----- lists & list ops -----
-         [(list) (listC (map parse (rest l)))]  ;; TODO: (list e1 ... en) → (listC (map parse (rest l)))
+         [(list) (listC (map parse (rest l)))] 
 
          [(cons)
-          ;; TODO: (cons e1 e2) → (consC (parse (second l)) (parse (third l)))
           (consC (parse (second l)) (parse (third l)))]
 
          [(first)
-          ;; TODO: (first e) → (firstC (parse (second l)))
           (firstC (parse (second l)))]
 
          [(rest)
-          ;; TODO: (rest e) → (restC (parse (second l)))
           (restC (parse (second l)))]
 
          ;; ----- let / let* -----
          [(let)
-          ;; TODO:
-          ;; (let ([x1 e1] [x2 e2] ... [xn en]) e) → (letC (list (pair x1 e1) (pair x2 e2) ... (pair xn en)) e)
-          ;;   binds-se := (s-exp->list (second l))
-          ;;   pairs    := (map (λ (b)
-          ;;                       (let* ([p (s-exp->list b)])
-          ;;                         (pair (s-exp->symbol (first p))
-          ;;                               (parse (second p)))))
-          ;;                     binds-se)
-          ;;   body := (third l)
-          ;;   AST  := (letC pairs (parse body))
           (let* ([pairs (map (lambda (pr)
                                (let ([p (s-exp->list pr)])
                                  (pair [s-exp->symbol (first p)] [parse (second p)])))
@@ -69,9 +55,6 @@
             (letC pairs (parse expr)) )]
 
          [(let*)
-          ;; TODO:
-          ;; (let* ([x1 e1] [x2 e2] ... [xn en]) e) → (let*C (list (pair x1 e1) (pair x2 e2) ... (pair xn en)) e)
-          ;; same binding parsing as let, but AST is (let*C pairs (parse body))
           (let* ([pairs (map (lambda (pr)
                                (let ([p (s-exp->list pr)])
                                  (pair [s-exp->symbol (first p)] [parse (second p)])))
@@ -81,15 +64,6 @@
 
          ;; ----- natrec -----
          [(natrec)
-          ;; TODO:
-          ;; (natrec e1 e2 (x y e3))
-          ;;   e0     := (second l)
-          ;;   e-base := (third l)
-          ;;   nrec := (s-exp->list (fourth l))
-          ;;   x := (s-exp->symbol (first triple))
-          ;;   y := (s-exp->symbol (second triple))
-          ;;   step := (parse (third triple))
-          ;;   AST := (natrecC (parse e0) (parse e-base) x y step)
           (let* ([nrec (s-exp->list (fourth l))])
             (natrecC (parse (second l))
                      (parse (third l))
@@ -99,16 +73,6 @@
 
          ;; ----- listrec -----
          [(listrec)
-          ;; TODO:
-          ;; (listrec e1 e2 (hd rest res e3))
-          ;;   e-list := (second l)
-          ;;   e-base := (third l)
-          ;;   lrec   := (s-exp->list (fourth l))
-          ;;   hdv  := (s-exp->symbol (first  quad))
-          ;;   tlv  := (s-exp->symbol (second quad))
-          ;;   res  := (s-exp->symbol (third  quad))
-          ;;   body := (parse (fourth quad))
-          ;;   AST  := (listrecC (parse e-list) (parse e-base) hdv tlv res body)
           (let* ([lrec (s-exp->list (fourth l))])
                  (listrecC (parse (second l))
                            (parse (third l))
@@ -119,12 +83,6 @@
 
          ;; ----- unpack -----
          [(unpack)
-          ;; TODO:
-          ;; (unpack (x1 x2 ... xn) e1 e2)
-          ;;   vars := (map s-exp->symbol (s-exp->list (second l)))
-          ;;   e1   := (third l)
-          ;;   e2   := (fourth l)
-          ;;   AST  := (unpackC vars (parse e1) (parse e2))
           (let* ([vars (map s-exp->symbol (s-exp->list (second l)))])
             (unpackC vars (parse (third l)) (parse (fourth l))) )]
 
@@ -234,13 +192,11 @@
             (listV (rest xs))))]
 
     ;; bindings
-    ;; letC: PARALLEL — evaluate all RHS in original env, then append all binds once
     [letC (pairs body)
       (let* ([bs   (map (lambda (pr) (bind (fst pr) (eval/env (snd pr) env))) pairs)]
              [env* (append bs env)])
         (eval/env body env*))]
 
-    ;; let*C: SEQUENTIAL — fold, each binding sees earlier ones
     [let*C (pairs body)
       (let ([env* (foldl (lambda (pr acc)
                            (extend-env(bind (fst pr)
@@ -250,7 +206,6 @@
                          pairs)])
         (eval/env body env*))]
 
-    ;; primitive recursion on naturals
     [natrecC (e0 e-base x y e-step)
       (let ([n (to-num (eval/env e0 env))])
         (if (= n 0)
