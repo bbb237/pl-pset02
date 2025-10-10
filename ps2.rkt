@@ -89,7 +89,12 @@
           ;;   y := (s-exp->symbol (second triple))
           ;;   step := (parse (third triple))
           ;;   AST := (natrecC (parse e0) (parse e-base) x y step)
-          (error 'parse "TODO natrec")]
+          (let* ([tr (s-exp->list (fourth l))])
+            (natrecC (parse (second l))
+                     (parse (third l))
+                     (s-exp->symbol (first tr))
+                     (s-exp->symbol (second tr))
+                     (parse (third tr))) )]
 
          ;; ----- listrec -----
          [(listrec)
@@ -124,13 +129,11 @@
   )
 
 
-(define test '(let [(x 5)] (let* [(x (* x 2)) (y x)] (+ x y)))
+(define test  '(natrec 5 0 (x y (+ y 2)))
 
   )
 
-(define res (letC
-  (list (pair 'x (valC (numV 5))))
-  (let*C (list (pair 'x (timesC (idC 'x) (valC (numV 2)))) (pair 'y (idC 'x))) (plusC (idC 'x) (idC 'y))))
+(define res (natrecC (valC (numV 5)) (valC (numV 0)) 'x 'y (plusC (idC 'y) (valC (numV 2))))
 
   )
 
